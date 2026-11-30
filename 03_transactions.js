@@ -733,6 +733,10 @@ function toggleTransferType(mode) {
   const btnLbl = document.getElementById('lblBtnSubmitTrf');
   const fromSel = document.getElementById('trfFromStorage');
 
+  const toStorageEl = document.getElementById('trfToStorage');
+  const mrNoEl = document.getElementById('trfMRNo');
+  const petugasEl = document.getElementById('trfPetugas');
+
   if (mode === 'INTER_SITE') {
     pInternal?.classList.add('hidden');
     pSite?.classList.remove('hidden');
@@ -740,6 +744,10 @@ function toggleTransferType(mode) {
     pPetugas?.classList.add('hidden');
     pInterDetail?.classList.remove('hidden');
     badgeLock?.classList.remove('hidden');
+
+    if (toStorageEl) toStorageEl.required = false;
+    if (mrNoEl) mrNoEl.required = false;
+    if (petugasEl) petugasEl.required = false;
 
     // Kunci tangki asal ke Gudang Utama (Store)
     if (fromSel && liveStorages.length > 0) {
@@ -758,6 +766,11 @@ function toggleTransferType(mode) {
     pInterDetail?.classList.add('hidden');
     badgeLock?.classList.add('hidden');
     document.getElementById('panelNonSystemSite')?.classList.add('hidden');
+
+    if (toStorageEl) toStorageEl.required = true;
+    if (mrNoEl) mrNoEl.required = true;
+    if (petugasEl) petugasEl.required = true;
+
     if (btnLbl) btnLbl.innerText = "⚡ Execute Internal Tank Transfer";
   }
 
