@@ -100,6 +100,7 @@ async function submitPartOutData() {
   const chargeSiteVal = document.getElementById('outChargeSite') ? document.getElementById('outChargeSite').value.trim() : currentSite;
 
   if (!tanggal) { showModalAlert("Required Field", "Please specify Transaction Date."); return; }
+  if (typeof validateFrontendCutoffDate === 'function' && !validateFrontendCutoffDate(tanggal)) return;
   if (!unitId) { showModalAlert("Required Field", "Please select Fleet Equipment ID."); return; }
   if (hm === '' || isNaN(parseFloat(hm))) { showModalAlert("Required Field", "Please provide a valid numeric HM."); return; }
   if (!isHMValid) { showModalAlert("HM Meter Discrepancy", "Input HM is lower than the last recorded meter value."); return; }
@@ -550,6 +551,7 @@ async function submitPartInData() {
   const btn = document.getElementById('btnSubmitIn');
 
   if (!tanggal) { showModalAlert("Required Field", "Please specify Receiving Date."); return; }
+  if (typeof validateFrontendCutoffDate === 'function' && !validateFrontendCutoffDate(tanggal)) return;
   if (!storageId) { showModalAlert("Storage Error", "Receiving Store Tank is not configured for this site."); return; }
 
   btn.disabled = true;
@@ -881,6 +883,7 @@ async function submitTransferData() {
 
   if (!fromSt) { showModalAlert("Required Field", "Please select Origin Storage."); return; }
   if (!tanggal) { showModalAlert("Required Field", "Please select Transfer Date."); return; }
+  if (typeof validateFrontendCutoffDate === 'function' && !validateFrontendCutoffDate(tanggal)) return;
 
   let itemsList = [];
   if (transferCart.length > 0) {
@@ -1095,6 +1098,7 @@ async function submitReturnData() {
   const alasan = document.getElementById('retAlasan').value.trim();
 
   if (!tanggal) { showModalAlert("Required Field", "Please select Return Date."); return; }
+  if (typeof validateFrontendCutoffDate === 'function' && !validateFrontendCutoffDate(tanggal)) return;
   if (!storageId) { showModalAlert("Required Field", "Please select Storage / Tank."); return; }
   if (!partNum) { showModalAlert("Required Field", "Please select Lubricant Item."); return; }
   if (!alasan || alasan.length < 5) {
