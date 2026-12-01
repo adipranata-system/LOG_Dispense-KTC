@@ -25,6 +25,7 @@ let liveStorages = [];
 let currentAvailableStock = 0;
 let balancePreviewData = [];
 let isPeriodLocked = false;
+let activeCutoffDate = "";
 
 let rawRecentOutData = [];
 let rawRecentInData = [];
@@ -173,11 +174,48 @@ function handleLogout() {
 function switchSite(newSite) {
   if (currentRole !== 'SUPERADMIN') return;
   currentSite = newSite;
+  activeCutoffDate = "";
+  applyCutoffDateGuards("");
   document.getElementById('lblUserRoleSite').innerText = `${currentRole} • SITE ${currentSite}`;
   if (typeof execReportData !== 'undefined') execReportData = null;
   filterToSiteOptions();
   fetchInitialMasterData();
   initAppDashboard();
+}
+
+function applyCutoffDateGuards(cutoffIso) {
+  activeCutoffDate = String(cutoffIso || "").trim();
+  const badge = document.getElementById("badgeBaselineCutoff");
+  const dateIds = ["outDate", "inDate", "trfDate", "retDate"];
+
+  if (activeCutoffDate) {
+    if (badge) {
+      badge.innerText = `Baseline Cut-off: ${activeCutoffDate}`;
+      badge.classList.remove("hidden");
+    }
+    dateIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.min = activeCutoffDate;
+    });
+  } else {
+    if (badge) badge.classList.add("hidden");
+    dateIds.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.removeAttribute("min");
+    });
+  }
+}
+
+function validateFrontendCutoffDate(tanggalStr) {
+  const txDate = String(tanggalStr || "").trim().split("T")[0];
+  if (activeCutoffDate && txDate && txDate < activeCutoffDate) {
+    showModalAlert(
+      "Transaction Rejected (Closed Period)",
+      `Transaction date (${txDate}) is earlier than the active closing cut-off date (${activeCutoffDate}).\n\nEntries prior to the active opening balance cut-off are blocked to protect closed book balances.`
+    );
+    return false;
+  }
+  return true;
 }
 
 function filterToSiteOptions() {
