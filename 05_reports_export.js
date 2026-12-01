@@ -118,6 +118,9 @@ async function fetchAllTankStocks() {
   try {
     const res = await callBackend('GET_ALL_TANK_STOCKS', { site: currentSite });
     if (res.success && res.data) {
+      if (typeof applyCutoffDateGuards === 'function') {
+        applyCutoffDateGuards(res.cutoffDate || '');
+      }
       container.innerHTML = '';
       if (res.data.length === 0) {
         container.innerHTML = '<div class="col-span-full p-8 text-center text-slate-400">No storages registered for this site.</div>';
