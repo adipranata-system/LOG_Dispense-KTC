@@ -84,6 +84,13 @@ function escapeHtml(val) {
 // 2. BACKEND API CALL BRIDGE
 // ==========================================
 async function callBackend(action, payload = {}) {
+  if (!navigator.onLine) {
+    return {
+      success: false,
+      isNetworkError: true,
+      message: "Device is offline (Pit Blank Spot). No internet connection."
+    };
+  }
   try {
     if (sessionToken && !payload.token) {
       payload.token = sessionToken;
@@ -98,7 +105,196 @@ async function callBackend(action, payload = {}) {
     return await response.json();
   } catch (err) {
     console.error("Central Database Communication Failed:", err);
-    return { success: false, message: "Database Connection Timed Out: " + err.message };
+    return {
+      success: false,
+      isNetworkError: true,
+      message: "Database Connection Timed Out: " + err.message
+    };
+  }
+}
+
+// ==========================================
+// 2B. OFFLINE QUEUE & MASTER CACHE (PIT MODE)
+// ==========================================
+const OFFLINE_QUEUE_KEY = 'ktc_lds_offline_queue_v1';
+let isSyncingOfflineQueue = false;
+
+function getOfflineQueue() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveOfflineQueue(queue) {
+  localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(queue || []));
+  updateNetworkStatusUI();
+}
+
+function enqueueOfflineTransaction(action, payload, summary) {
+  const queue = getOfflineQueue();
+  queue.push({
+    id: 'OFF-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+    site: currentSite,
+    action: action,
+    payload: payload,
+    summary: summary || action,
+    createdAt: new Date().toISOString(),
+    createdBy: currentUser || 'ADMIN',
+    status: 'PENDING',
+    lastError: ''
+  });
+  saveOfflineQueue(queue);
+}
+
+function updateNetworkStatusUI() {
+  const dot = document.getElementById('dotNetworkStatus');
+  const lbl = document.getElementById('lblNetworkStatus');
+  const badge = document.getElementById('badgeOfflineCount');
+  const isOnline = navigator.onLine;
+  const queue = getOfflineQueue();
+
+  if (dot) {
+    dot.className = isOnline
+      ? 'w-2 h-2 rounded-full bg-emerald-400 shrink-0'
+      : 'w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0';
+  }
+  if (lbl) {
+    lbl.innerText = isOnline ? 'Online' : 'Offline (Pit)';
+    lbl.className = isOnline ? 'hidden md:inline text-emerald-400' : 'hidden md:inline text-rose-400';
+  }
+  if (badge) {
+    if (queue.length > 0) {
+      badge.innerText = queue.length;
+      badge.classList.remove('hidden');
+    } else {
+      badge.classList.add('hidden');
+    }
+  }
+}
+
+function openOfflineQueueModal() {
+  renderOfflineQueueModal();
+  document.getElementById('modalOfflineQueue')?.classList.remove('hidden');
+}
+
+function closeOfflineQueueModal() {
+  document.getElementById('modalOfflineQueue')?.classList.add('hidden');
+}
+
+function renderOfflineQueueModal() {
+  const listEl = document.getElementById('offlineQueueList');
+  if (!listEl) return;
+  const queue = getOfflineQueue();
+  if (queue.length === 0) {
+    listEl.innerHTML = '<p class="text-center text-slate-400 py-8 italic">No pending offline transactions. All drafts are synchronized.</p>';
+    return;
+  }
+
+  listEl.innerHTML = queue.map((item, idx) => {
+    const isErr = item.status === 'FAILED';
+    const timeStr = String(item.createdAt || '').replace('T', ' ').substring(0, 19);
+    return `
+      <div class="p-3 rounded-2xl border ${isErr ? 'bg-rose-50/70 border-rose-200' : 'bg-slate-50 border-slate-200'} flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 mb-1">
+            <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-400 font-mono font-bold text-[10px]">${escapeHtml(item.site)}</span>
+            <span class="px-2 py-0.5 rounded ${isErr ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'} font-bold text-[10px]">${escapeHtml(item.action)}</span>
+            <span class="text-[10px] text-slate-400 font-mono">${escapeHtml(timeStr)}</span>
+          </div>
+          <p class="font-bold text-slate-800 text-xs">${escapeHtml(item.summary)}</p>
+          ${item.lastError ? `<p class="text-[10px] text-rose-600 font-semibold mt-1">Error: ${escapeHtml(item.lastError)}</p>` : ''}
+        </div>
+        <button type="button" onclick="removeOfflineQueueItem(${idx})" title="Remove from queue" class="text-rose-500 hover:text-rose-700 p-1 shrink-0">
+          <i class="fa-solid fa-trash-can text-xs"></i>
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function removeOfflineQueueItem(idx) {
+  const queue = getOfflineQueue();
+  queue.splice(idx, 1);
+  saveOfflineQueue(queue);
+  renderOfflineQueueModal();
+}
+
+function clearOfflineQueue() {
+  saveOfflineQueue([]);
+  renderOfflineQueueModal();
+}
+
+async function syncOfflineQueue(showFeedback = true) {
+  if (isSyncingOfflineQueue) return;
+  const queue = getOfflineQueue();
+  if (queue.length === 0) {
+    if (showFeedback) showModalAlert("Offline Queue", "No pending offline transactions to synchronize.", true);
+    return;
+  }
+  if (!navigator.onLine) {
+    if (showFeedback) showModalAlert("Still Offline", "Internet connection is not available yet. Queue remains safely stored.");
+    return;
+  }
+
+  isSyncingOfflineQueue = true;
+  const btn = document.getElementById('btnSyncOfflineQueue');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>Syncing...</span>';
+  }
+
+  let syncedCount = 0;
+  let failedCount = 0;
+  const remaining = [];
+
+  for (const item of queue) {
+    const payloadToSend = Object.assign({}, item.payload);
+    if (sessionToken) payloadToSend.token = sessionToken;
+
+    const res = await callBackend(item.action, payloadToSend);
+    if (res.success) {
+      syncedCount++;
+    } else {
+      item.status = res.isNetworkError ? 'PENDING' : 'FAILED';
+      item.lastError = res.message || 'Unknown error';
+      remaining.push(item);
+      failedCount++;
+      if (res.isNetworkError) {
+        // Stop early if connection drops again mid-sync
+        const currentIdx = queue.indexOf(item);
+        for (let j = currentIdx + 1; j < queue.length; j++) {
+          remaining.push(queue[j]);
+        }
+        break;
+      }
+    }
+  }
+
+  saveOfflineQueue(remaining);
+  renderOfflineQueueModal();
+  isSyncingOfflineQueue = false;
+
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = origHtml;
+  }
+
+  if (syncedCount > 0) {
+    initAppDashboard();
+  }
+
+  if (showFeedback) {
+    if (failedCount === 0) {
+      closeOfflineQueueModal();
+      showModalAlert("Sync Complete", `Successfully synchronized ${syncedCount} offline transaction(s) to the central database.`, true);
+    } else {
+      showModalAlert("Partial Sync", `Synced: ${syncedCount} | Remaining/Failed: ${failedCount}. Please check the queue details.`);
+    }
   }
 }
 
@@ -419,12 +615,26 @@ function switchTab(targetTabId) {
 // 6. MASTER DATA LOADER
 // ==========================================
 async function fetchInitialMasterData() {
+  const cacheKey = `ktc_lds_master_${currentSite}`;
+  let dataObj = null;
   const res = await callBackend('GET_INITIAL_DATA', { site: currentSite });
   if (res.success && res.data) {
-    liveItems = res.data.items || [];
-    liveSuppliers = res.data.suppliers || [];
-    liveUnits = res.data.units || [];
-    liveStorages = res.data.storages || [];
+    dataObj = res.data;
+    try {
+      localStorage.setItem(cacheKey, JSON.stringify({ data: dataObj, savedAt: new Date().toISOString() }));
+    } catch (e) {}
+  } else {
+    try {
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) dataObj = JSON.parse(cached).data;
+    } catch (e) {}
+  }
+
+  if (dataObj) {
+    liveItems = dataObj.items || [];
+    liveSuppliers = dataObj.suppliers || [];
+    liveUnits = dataObj.units || [];
+    liveStorages = dataObj.storages || [];
 
     populateSelect('outStorage', liveStorages, 'storageId', 'storageName');
     populateSelect('trfFromStorage', liveStorages, 'storageId', 'storageName');
@@ -492,9 +702,39 @@ function populateSelect(elemId, dataList, valKey, labelKey, defaultFirstText = n
 }
 
 // ==========================================
-// 7. DOM INITIALIZATION
+// 7. THEME MODE (LIGHT / DARK) & DOM INITIALIZATION
 // ==========================================
+function applyThemeMode(mode) {
+  const isDark = (mode === 'dark');
+  document.documentElement.classList.toggle('dark', isDark);
+  const icon = document.getElementById('iconThemeToggle');
+  if (icon) {
+    icon.className = isDark ? 'fa-solid fa-sun text-sm text-amber-400' : 'fa-solid fa-moon text-sm';
+  }
+}
+
+function initThemeMode() {
+  const saved = localStorage.getItem('ktc_lds_theme') || 'light';
+  applyThemeMode(saved);
+}
+
+function toggleThemeMode() {
+  const isCurrentlyDark = document.documentElement.classList.contains('dark');
+  const nextMode = isCurrentlyDark ? 'light' : 'dark';
+  localStorage.setItem('ktc_lds_theme', nextMode);
+  applyThemeMode(nextMode);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  initThemeMode();
+  updateNetworkStatusUI();
+  window.addEventListener('online', () => {
+    updateNetworkStatusUI();
+    if (currentUser && getOfflineQueue().length > 0) {
+      syncOfflineQueue(false);
+    }
+  });
+  window.addEventListener('offline', updateNetworkStatusUI);
   const currentYear = new Date().getFullYear();
   const balY = document.getElementById('balYear');
   if (balY) balY.value = currentYear;

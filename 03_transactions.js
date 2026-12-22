@@ -118,6 +118,9 @@ async function submitPartOutData() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Committing Transaction to Central Database...';
 
   let res;
+  let queuedAction = '';
+  let queuedPayload = null;
+  let queuedSummary = '';
   if (serviceCart.length > 0) {
     const payload = {
       site: currentSite,
@@ -132,7 +135,10 @@ async function submitPartOutData() {
       createdBy: currentUser || 'ADMIN',
       items: serviceCart
     };
-    res = await callBackend('SUBMIT_PART_OUT_BATCH', payload);
+    queuedAction = 'SUBMIT_PART_OUT_BATCH';
+    queuedPayload = payload;
+    queuedSummary = `Dispense Batch (${serviceCart.length} items) -> Unit ${unitId}`;
+    res = await callBackend(queuedAction, payload);
   } else {
     const storageId = document.getElementById('outStorage').value.trim();
     const partNumber = document.getElementById('outPart').value.trim();
@@ -175,13 +181,19 @@ async function submitPartOutData() {
       chargeSite: (chargeSiteVal && chargeSiteVal !== '-') ? chargeSiteVal : currentSite,
       createdBy: currentUser || 'ADMIN'
     };
-    res = await callBackend('SUBMIT_PART_OUT', payload);
+    queuedAction = 'SUBMIT_PART_OUT';
+    queuedPayload = payload;
+    queuedSummary = `Dispense ${qty} L (${partNumber}) -> Unit ${unitId} [${storageId}]`;
+    res = await callBackend(queuedAction, payload);
   }
 
   btn.disabled = false;
   btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> <span id="btnSubmitOutLabel">Submit Dispense Order</span>';
 
-  if (res.success) {
+  if (res.success || res.isNetworkError) {
+    if (res.isNetworkError && typeof enqueueOfflineTransaction === 'function') {
+      enqueueOfflineTransaction(queuedAction, queuedPayload, queuedSummary);
+    }
     document.getElementById('outQty').value = '';
     document.getElementById('outKet').value = '';
     document.getElementById('outHM').value = '0';
@@ -190,14 +202,23 @@ async function submitPartOutData() {
     clearServiceCart();
     clearUnitSelection();
     clearPartSelection();
-    triggerCheckStock();
-    fetchRecentPartOut();
-    fetchAllTankStocks();
-    fetchExecutiveKPI();
 
-    showModalAlert("Transaction Successful", res.message, true, () => {
-      setTimeout(() => { document.getElementById('partSearchInput')?.focus(); }, 50);
-    });
+    if (res.success) {
+      triggerCheckStock();
+      fetchRecentPartOut();
+      fetchAllTankStocks();
+      fetchExecutiveKPI();
+      showModalAlert("Transaction Successful", res.message, true, () => {
+        setTimeout(() => { document.getElementById('partSearchInput')?.focus(); }, 50);
+      });
+    } else {
+      showModalAlert(
+        "Saved to Offline Queue (Pit Mode)",
+        `No signal / server unreachable. Transaction saved locally:\n${queuedSummary}\n\nIt will automatically synchronize once internet connection returns.`,
+        true,
+        () => { setTimeout(() => { document.getElementById('partSearchInput')?.focus(); }, 50); }
+      );
+    }
   } else {
     showModalAlert("Transaction Rejected", res.message);
   }
@@ -561,6 +582,9 @@ async function submitPartInData() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Committing Inbound to Central Database...';
 
   let res;
+  let queuedAction = '';
+  let queuedPayload = null;
+  let queuedSummary = '';
   if (mode === 'TRANSFER_SJ') {
     if (inboundSJMatchedItems.length === 0) {
       showModalAlert("Cargo Required", "Please search and fetch a valid Waybill (SJ) first.");
@@ -584,7 +608,10 @@ async function submitPartInData() {
         targetStorage: storageId
       }))
     };
-    res = await callBackend('CONFIRM_INBOUND_TRANSFER', payload);
+    queuedAction = 'CONFIRM_INBOUND_TRANSFER';
+    queuedPayload = payload;
+    queuedSummary = `Inbound Transfer from ${first.originSite} (${payload.items.length} items)`;
+    res = await callBackend(queuedAction, payload);
   } else {
     const noDok = document.getElementById('inNoDok').value.trim();
     const suppCode = document.getElementById('inSupplierCode').value.trim();
@@ -639,13 +666,19 @@ async function submitPartInData() {
       targetStorage: storageId,
       items: itemsPayload
     };
-    res = await callBackend('SUBMIT_PART_IN', payload);
+    queuedAction = 'SUBMIT_PART_IN';
+    queuedPayload = payload;
+    queuedSummary = `Inbound DO ${noDok} (${itemsPayload.length} items) -> ${storageId}`;
+    res = await callBackend(queuedAction, payload);
   }
 
   btn.disabled = false;
   btn.innerHTML = '<i class="fa-solid fa-circle-plus"></i> <span id="lblBtnSubmitIn">Submit Inbound Receiving</span>';
 
-  if (res.success) {
+  if (res.success || res.isNetworkError) {
+    if (res.isNetworkError && typeof enqueueOfflineTransaction === 'function') {
+      enqueueOfflineTransaction(queuedAction, queuedPayload, queuedSummary);
+    }
     document.getElementById('inNoDok').value = '';
     document.getElementById('inQty').value = '';
     document.getElementById('inHarga').value = '';
@@ -656,11 +689,14 @@ async function submitPartInData() {
     clearVendorInCart();
     clearPartInSelection();
 
-    fetchRecentPartIn();
-    fetchAllTankStocks();
-    checkPendingInboundTransfers(false);
-
-    showModalAlert("Inbound Recorded", res.message, true);
+    if (res.success) {
+      fetchRecentPartIn();
+      fetchAllTankStocks();
+      checkPendingInboundTransfers(false);
+      showModalAlert("Inbound Recorded", res.message, true);
+    } else {
+      showModalAlert("Saved to Offline Queue (Pit Mode)", `No signal / server unreachable. Inbound saved locally:\n${queuedSummary}`, true);
+    }
   } else {
     showModalAlert("Inbound Rejected", res.message);
   }
@@ -692,15 +728,15 @@ function renderRecentInRows(data) {
     const priceNum = Number(row.hargaSatuan) || 0;
     tbody.innerHTML += `
       <tr class="hover:bg-blue-50/40 transition-colors font-medium text-slate-700">
-        <td class="py-2.5 px-2.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
-        <td class="py-2.5 px-2.5 whitespace-nowrap font-bold text-slate-800 font-mono">${escapeHtml(row.noDokumen)}</td>
-        <td class="py-2.5 px-2.5 font-semibold text-slate-700 truncate max-w-[150px]">${escapeHtml(row.supplier)}</td>
-        <td class="py-2.5 px-2.5 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.targetStorage)}</td>
-        <td class="py-2.5 px-2.5">
+        <td class="py-2.5 px-2 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
+        <td class="py-2.5 px-2 whitespace-nowrap font-bold text-slate-800 font-mono max-w-[120px] truncate" title="${escapeHtml(row.noDokumen)}">${escapeHtml(row.noDokumen)}</td>
+        <td class="py-2.5 px-2 font-semibold text-slate-700 truncate max-w-[120px]" title="${escapeHtml(row.supplier)}">${escapeHtml(row.supplier)}</td>
+        <td class="py-2.5 px-2 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.targetStorage)}</td>
+        <td class="py-2.5 px-2">
           <div class="font-bold text-slate-900 leading-tight font-mono">${escapeHtml(row.partNumber)}</div>
-          <div class="text-[10px] text-slate-500 truncate max-w-[180px] leading-tight">${escapeHtml(row.partDescription)}</div>
+          <div class="text-[10px] text-slate-500 truncate max-w-[140px] leading-tight">${escapeHtml(row.partDescription)}</div>
         </td>
-        <td class="py-2.5 px-2.5 text-right whitespace-nowrap">
+        <td class="py-2.5 px-2 text-right whitespace-nowrap">
           <div class="font-black font-mono text-blue-700">${qtyNum.toLocaleString('id-ID')} L</div>
           <div class="text-[10px] text-slate-500 font-mono">@IDR ${priceNum.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
         </td>
@@ -915,6 +951,9 @@ async function submitTransferData() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing Transfer...';
 
   let res;
+  let queuedAction = '';
+  let queuedPayload = null;
+  let queuedSummary = '';
   if (mode === 'INTER_SITE') {
     const toSiteRaw = document.getElementById('trfToSite').value.trim();
     const noSJ = document.getElementById('trfNoSJ').value.trim();
@@ -945,7 +984,10 @@ async function submitTransferData() {
       createdBy: currentUser || 'ADMIN',
       items: itemsList
     };
-    res = await callBackend('SUBMIT_TRANSFER_BATCH', payload);
+    queuedAction = 'SUBMIT_TRANSFER_BATCH';
+    queuedPayload = payload;
+    queuedSummary = `Inter-Site Dispatch (${itemsList.length} items) -> ${payload.toSite} [SJ: ${noSJ}]`;
+    res = await callBackend(queuedAction, payload);
   } else {
     const toSt = document.getElementById('trfToStorage').value.trim();
     const noMR = document.getElementById('trfMRNo').value.trim();
@@ -975,13 +1017,19 @@ async function submitTransferData() {
       createdBy: currentUser || 'ADMIN',
       items: itemsList
     };
-    res = await callBackend('SUBMIT_TRANSFER_LOCAL', payload);
+    queuedAction = 'SUBMIT_TRANSFER_LOCAL';
+    queuedPayload = payload;
+    queuedSummary = `Internal Transfer (${itemsList.length} items): ${fromSt} -> ${toSt} [MR: ${noMR}]`;
+    res = await callBackend(queuedAction, payload);
   }
 
   btn.disabled = false;
   btn.innerHTML = origHtml;
 
-  if (res.success) {
+  if (res.success || res.isNetworkError) {
+    if (res.isNetworkError && typeof enqueueOfflineTransaction === 'function') {
+      enqueueOfflineTransaction(queuedAction, queuedPayload, queuedSummary);
+    }
     document.getElementById('trfQty').value = '';
     document.getElementById('trfMRNo').value = '';
     document.getElementById('trfPetugas').value = '';
@@ -990,9 +1038,13 @@ async function submitTransferData() {
     clearTrfPartSelection(false);
     if (typeof generateAutoSJNumber === 'function') generateAutoSJNumber();
 
-    fetchRecentMutasi();
-    fetchAllTankStocks();
-    showModalAlert("Transfer Completed", res.message, true);
+    if (res.success) {
+      fetchRecentMutasi();
+      fetchAllTankStocks();
+      showModalAlert("Transfer Completed", res.message, true);
+    } else {
+      showModalAlert("Saved to Offline Queue (Pit Mode)", `No signal / server unreachable. Transfer saved locally:\n${queuedSummary}`, true);
+    }
   } else {
     showModalAlert("Transfer Rejected", res.message);
   }
@@ -1116,6 +1168,9 @@ async function submitReturnData() {
   btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Committing Reversal...';
 
   let res;
+  let queuedAction = '';
+  let queuedPayload = null;
+  let queuedSummary = '';
   if (mode === 'VENDOR') {
     const noDok = document.getElementById('retNoDok').value.trim();
     const suppCode = document.getElementById('retSupplierCode').value.trim();
@@ -1146,7 +1201,10 @@ async function submitReturnData() {
       hargaSatuan: hargaSatuan,
       alasan: alasan
     };
-    res = await callBackend('SUBMIT_RETURN_IN', payload);
+    queuedAction = 'SUBMIT_RETURN_IN';
+    queuedPayload = payload;
+    queuedSummary = `Vendor Return ${qty} L (${partNum}) -> ${suppName} [DO: ${noDok}]`;
+    res = await callBackend(queuedAction, payload);
   } else {
     const unitId = document.getElementById('retUnit').value.trim();
     const hm = document.getElementById('retHM').value.trim();
@@ -1185,13 +1243,19 @@ async function submitReturnData() {
       alasan: alasan,
       createdBy: currentUser || 'ADMIN'
     };
-    res = await callBackend('SUBMIT_RETURN_OUT', payload);
+    queuedAction = 'SUBMIT_RETURN_OUT';
+    queuedPayload = payload;
+    queuedSummary = `Fleet Return ${qty} L (${partNum}) from Unit ${unitId} -> ${storageId}`;
+    res = await callBackend(queuedAction, payload);
   }
 
   btn.disabled = false;
   btn.innerHTML = origHtml;
 
-  if (res.success) {
+  if (res.success || res.isNetworkError) {
+    if (res.isNetworkError && typeof enqueueOfflineTransaction === 'function') {
+      enqueueOfflineTransaction(queuedAction, queuedPayload, queuedSummary);
+    }
     document.getElementById('retQty').value = '';
     document.getElementById('retVendorQty').value = '';
     document.getElementById('retNoDok').value = '';
@@ -1200,13 +1264,16 @@ async function submitReturnData() {
     clearRetUnitSelection();
     clearRetSupplierSelection();
 
-    fetchRecentReturns();
-    fetchRecentPartOut();
-    fetchRecentPartIn();
-    fetchAllTankStocks();
-    fetchExecutiveKPI();
-
-    showModalAlert("Reversal Committed", res.message, true);
+    if (res.success) {
+      fetchRecentReturns();
+      fetchRecentPartOut();
+      fetchRecentPartIn();
+      fetchAllTankStocks();
+      fetchExecutiveKPI();
+      showModalAlert("Reversal Committed", res.message, true);
+    } else {
+      showModalAlert("Saved to Offline Queue (Pit Mode)", `No signal / server unreachable. Reversal saved locally:\n${queuedSummary}`, true);
+    }
   } else {
     showModalAlert("Reversal Rejected", res.message);
   }
