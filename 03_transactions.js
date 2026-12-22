@@ -27,8 +27,11 @@ function addOliToServiceCart() {
     showModalAlert("Invalid Volume", "Please enter a valid integer volume in liters.");
     return;
   }
-  if (qty > currentAvailableStock) {
-    showModalAlert("Insufficient Inventory", `Volume ${qty} L exceeds available storage balance (${currentAvailableStock} L).`);
+  const alreadyInCart = serviceCart
+    .filter(c => c.sourceStorage === storageId && c.partNumber === partNum)
+    .reduce((sum, c) => sum + (Number(c.qty) || 0), 0);
+  if (qty + alreadyInCart > currentAvailableStock) {
+    showModalAlert("Insufficient Inventory", `Total requested volume (${qty + alreadyInCart} L, including ${alreadyInCart} L already queued) exceeds available storage balance (${currentAvailableStock} L).`);
     return;
   }
 
@@ -271,20 +274,20 @@ function renderRecentOutRows(data) {
     const isCross = (rowCharge && rowCharge !== currentSite);
     tbody.innerHTML += `
       <tr class="hover:bg-amber-50/50 transition-colors font-medium text-slate-700">
-        <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">${row.tanggal}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${row.sourceStorage}</td>
+        <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
+        <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.sourceStorage)}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-slate-900 leading-tight font-mono">${row.partNumber}</div>
-          <div class="text-[10px] text-slate-400 truncate max-w-[280px] leading-tight">${row.partDescription}</div>
+          <div class="font-bold text-slate-900 leading-tight font-mono">${escapeHtml(row.partNumber)}</div>
+          <div class="text-[10px] text-slate-400 truncate max-w-[280px] leading-tight">${escapeHtml(row.partDescription)}</div>
         </td>
         <td class="py-2.5 px-3 text-right font-black font-mono text-amber-700 whitespace-nowrap">${Math.round(Number(row.qty)).toLocaleString('en-US')}</td>
-        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap font-mono">${row.unitId}</td>
-        <td class="py-2.5 px-3 font-mono text-slate-500 whitespace-nowrap text-[11px]">${row.hm || '-'}</td>
+        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap font-mono">${escapeHtml(row.unitId)}</td>
+        <td class="py-2.5 px-3 font-mono text-slate-500 whitespace-nowrap text-[11px]">${escapeHtml(row.hm || '-')}</td>
         <td class="py-2.5 px-3 whitespace-nowrap">
-          <span class="px-2.5 py-0.5 rounded text-[10px] font-extrabold font-mono ${isCross ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'}">${rowCharge}</span>
+          <span class="px-2.5 py-0.5 rounded text-[10px] font-extrabold font-mono ${isCross ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'}">${escapeHtml(rowCharge)}</span>
         </td>
         <td class="py-2.5 px-3 whitespace-nowrap">
-          <span class="px-2.5 py-0.5 rounded-md text-[9px] font-bold ${row.issuedFor === 'SERVICE' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">${row.issuedFor}</span>
+          <span class="px-2.5 py-0.5 rounded-md text-[9px] font-bold ${row.issuedFor === 'SERVICE' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(row.issuedFor)}</span>
         </td>
       </tr>
     `;

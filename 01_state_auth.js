@@ -68,6 +68,19 @@ let currentHybridAllocations = [];
 let currentHybridItemMeta = null;
 
 // ==========================================
+// 1B. HTML ESCAPE HELPER (ANTI-XSS)
+// ==========================================
+function escapeHtml(val) {
+  if (val === null || val === undefined) return '';
+  return String(val)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// ==========================================
 // 2. BACKEND API CALL BRIDGE
 // ==========================================
 async function callBackend(action, payload = {}) {
@@ -165,7 +178,36 @@ async function submitLogin() {
 
 function handleLogout() {
   currentUser = null;
+  currentFullName = "";
+  currentRole = "ADMIN";
+  currentSite = "TTLP";
   sessionToken = null;
+  currentAvailableStock = 0;
+  balancePreviewData = [];
+  isPeriodLocked = false;
+  activeCutoffDate = "";
+  rawRecentOutData = [];
+  rawRecentInData = [];
+  rawRecentMutasiData = [];
+  rawRecentReturnData = [];
+  serviceCart = [];
+  transferCart = [];
+  vendorInCart = [];
+  pendingInboundGrouped = {};
+  pendingInboundListRaw = [];
+  selectedUnitLastHM = 0;
+  isHMValid = true;
+  if (typeof execReportData !== 'undefined') execReportData = null;
+
+  applyCutoffDateGuards("");
+  const tankCont = document.getElementById('tankCardsContainer');
+  if (tankCont) tankCont.innerHTML = '';
+  const balBody = document.getElementById('tableBalanceBody');
+  if (balBody) balBody.innerHTML = '';
+  const execCont = document.getElementById('execReportPaperContainer');
+  if (execCont) execCont.innerHTML = '';
+  document.getElementById('bannerInboundTransit')?.classList.add('hidden');
+
   document.getElementById('loginPassword').value = '';
   document.getElementById('mainAppSection').classList.add('hidden');
   document.getElementById('loginSection').classList.remove('hidden');

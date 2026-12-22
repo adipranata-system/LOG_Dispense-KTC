@@ -334,6 +334,8 @@ function renderExecutiveReportPaper() {
     : 'LAPORAN EKSEKUTIF MANAJEMEN LOGISTIK PELUMAS (MONTHLY MANAGEMENT AUDIT)';
 
   const statusBadgeHtml = m.periodStatus === 'FINAL_LOCKED'
+    ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">FINAL LOCKED</span>'
+    : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">DRAFT / RUNNING</span>';
   // --- BAB II: DIPISAH PER TANGKI TANPA KOLOM "NO" (SEMBUNYIKAN BARIS MUTASI 0) ---
   let bab2TanksHtml = '';
   if (d.stockBalance && d.stockBalance.length > 0) {
@@ -534,7 +536,7 @@ function renderExecutiveReportPaper() {
     ? `
       <div class="mt-3 p-3 bg-amber-50/80 border-l-4 border-amber-600 rounded-r-xl avoid-page-break">
         <p class="text-[10px] font-black uppercase tracking-wider text-amber-900 mb-1">Catatan Khusus Lapangan & Tindak Lanjut Manajemen (Superadmin Notes):</p>
-        <p class="text-[11px] text-slate-800 whitespace-pre-line leading-relaxed">${specialNotes}</p>
+        <p class="text-[11px] text-slate-800 whitespace-pre-line leading-relaxed">${escapeHtml(specialNotes)}</p>
       </div>
     `
     : '';

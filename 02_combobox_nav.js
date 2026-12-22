@@ -18,9 +18,9 @@ function genericRenderPartDropdown(containerId, items, activeIdx, clickFnName, a
     return;
   }
   dropdown.innerHTML = items.map((p, idx) => {
-    const pNum = p.partNumber || '';
-    const pDesc = p.partDesc || pNum;
-    const pSatuan = p.satuan || 'LTR';
+    const pNum = escapeHtml(p.partNumber || '');
+    const pDesc = escapeHtml(p.partDesc || p.partNumber || '');
+    const pSatuan = escapeHtml(p.satuan || 'LTR');
     const isSelected = idx === activeIdx;
     return `
       <div id="${containerId}-opt-${idx}" onclick="${clickFnName}('${pNum}')" class="p-2.5 ${isSelected ? activeBg + ' font-bold' : 'hover:bg-slate-50'} cursor-pointer transition-colors flex items-center justify-between text-xs">
@@ -685,20 +685,32 @@ function triggerCheckReturnStock() {
   queryLiveStock(st, pt, 'labelRetLiveStock', true);
 }
 
+let isStockSufficient = true;
+
+function syncSubmitOutButtonState() {
+  const btn = document.getElementById('btnSubmitOut');
+  if (!btn) return;
+  const shouldDisable = (!isHMValid || !isStockSufficient);
+  btn.disabled = shouldDisable;
+  if (shouldDisable) {
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+  } else {
+    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+  }
+}
+
 function validateAntiMinus(val) {
   const requested = parseInt(val, 10) || 0;
   const warn = document.getElementById('warnMinus');
-  const btn = document.getElementById('btnSubmitOut');
-  if (!warn || !btn) return;
+  if (!warn) return;
   if (requested > currentAvailableStock) {
+    isStockSufficient = false;
     warn.classList.remove('hidden');
-    btn.disabled = true;
-    btn.classList.add('opacity-50', 'cursor-not-allowed');
   } else {
+    isStockSufficient = true;
     warn.classList.add('hidden');
-    btn.disabled = false;
-    btn.classList.remove('opacity-50', 'cursor-not-allowed');
   }
+  syncSubmitOutButtonState();
 }
 
 function toggleResetHMPanel() {
@@ -712,20 +724,18 @@ function validateHMInput(val) {
   const warnTxt = document.getElementById('warnHMTxt');
   const warnHighBox = document.getElementById('warnHMHigh');
   const hmInputEl = document.getElementById('outHM');
-  const btnSubmit = document.getElementById('btnSubmitOut');
 
   if (selectedUnitLastHM > 0 && !isResetChecked && inputHM > 0 && inputHM < selectedUnitLastHM) {
     isHMValid = false;
     if (warnBox) warnBox.classList.remove('hidden');
     if (warnTxt) warnTxt.innerText = `Input HM (${inputHM.toLocaleString('en-US')}) is lower than last recorded meter (${selectedUnitLastHM.toLocaleString('en-US')})!`;
     if (hmInputEl) hmInputEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-700');
-    if (btnSubmit) btnSubmit.disabled = true;
     if (warnHighBox) warnHighBox.classList.add('hidden');
+    syncSubmitOutButtonState();
   } else {
     isHMValid = true;
     if (warnBox) warnBox.classList.add('hidden');
     if (hmInputEl) hmInputEl.classList.remove('border-rose-400', 'bg-rose-50', 'text-rose-700');
-    if (btnSubmit) btnSubmit.disabled = false;
 
     if (selectedUnitLastHM > 0 && !isResetChecked && inputHM > 0) {
       const deltaHM = Number((inputHM - selectedUnitLastHM).toFixed(1));
