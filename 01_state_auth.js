@@ -176,6 +176,19 @@ async function submitLogin() {
   }
 }
 
+function toggleLoginPasswordVisibility() {
+  const inp = document.getElementById('loginPassword');
+  const icon = document.getElementById('iconToggleLoginPass');
+  if (!inp) return;
+  if (inp.type === 'password') {
+    inp.type = 'text';
+    if (icon) icon.className = 'fa-solid fa-eye-slash text-xs';
+  } else {
+    inp.type = 'password';
+    if (icon) icon.className = 'fa-solid fa-eye text-xs';
+  }
+}
+
 function handleLogout() {
   currentUser = null;
   currentFullName = "";
@@ -369,7 +382,7 @@ function switchTab(targetTabId) {
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     const keepHidden = (btn.id === 'nav-report' && currentRole !== 'SUPERADMIN') ? 'hidden ' : '';
-    btn.className = `${keepHidden}nav-btn px-4 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/60 font-semibold flex items-center gap-2 transition-all`;
+    btn.className = `${keepHidden}nav-btn px-3.5 py-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/60 font-semibold flex items-center gap-2 transition-all whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400`;
     const icon = btn.querySelector('i');
     if (icon) icon.className = icon.className.replace('text-amber-600', '');
   });
@@ -386,7 +399,7 @@ function switchTab(targetTabId) {
 
   const activeBtn = document.getElementById(navBtnMap[targetTabId]);
   if (activeBtn) {
-    activeBtn.className = "nav-btn px-4 py-2 rounded-xl bg-white text-slate-900 shadow-sm border border-slate-200/20 font-black flex items-center gap-2 transition-all";
+    activeBtn.className = "nav-btn px-3.5 py-2 rounded-xl bg-white text-slate-900 shadow-sm border border-slate-200/20 font-black flex items-center gap-2 transition-all whitespace-nowrap focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400";
     const icon = activeBtn.querySelector('i');
     if (icon) icon.classList.add('text-amber-600');
   }

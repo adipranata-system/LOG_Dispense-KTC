@@ -171,7 +171,7 @@ async function fetchAllTankStocks() {
         const tankIconClass = tank.type === 'LUBE_TRUCK' ? 'fa-truck-fast' : (isStoreOrWh ? 'fa-warehouse' : 'fa-gas-pump');
 
         const card = document.createElement('div');
-        card.className = "bg-white p-4.5 rounded-3xl shadow-sm border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between";
+        card.className = "bg-white p-5 rounded-3xl shadow-sm border border-slate-200/80 hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 flex flex-col justify-between";
         card.innerHTML = `
           <div>
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">

@@ -692,17 +692,17 @@ function renderRecentInRows(data) {
     const priceNum = Number(row.hargaSatuan) || 0;
     tbody.innerHTML += `
       <tr class="hover:bg-blue-50/40 transition-colors font-medium text-slate-700">
-        <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">${row.tanggal}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800 font-mono">${row.noDokumen}</td>
-        <td class="py-2.5 px-3 font-semibold text-slate-700 truncate max-w-[180px]">${row.supplier}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${row.targetStorage}</td>
-        <td class="py-2.5 px-3">
-          <div class="font-bold text-slate-900 leading-tight font-mono">${row.partNumber}</div>
-          <div class="text-[10px] text-slate-400 truncate max-w-[240px] leading-tight">${row.partDescription}</div>
+        <td class="py-2.5 px-2.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
+        <td class="py-2.5 px-2.5 whitespace-nowrap font-bold text-slate-800 font-mono">${escapeHtml(row.noDokumen)}</td>
+        <td class="py-2.5 px-2.5 font-semibold text-slate-700 truncate max-w-[150px]">${escapeHtml(row.supplier)}</td>
+        <td class="py-2.5 px-2.5 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.targetStorage)}</td>
+        <td class="py-2.5 px-2.5">
+          <div class="font-bold text-slate-900 leading-tight font-mono">${escapeHtml(row.partNumber)}</div>
+          <div class="text-[10px] text-slate-500 truncate max-w-[180px] leading-tight">${escapeHtml(row.partDescription)}</div>
         </td>
-        <td class="py-2.5 px-3 text-right whitespace-nowrap">
+        <td class="py-2.5 px-2.5 text-right whitespace-nowrap">
           <div class="font-black font-mono text-blue-700">${qtyNum.toLocaleString('id-ID')} L</div>
-          <div class="text-[10px] text-slate-400 font-mono">@IDR ${priceNum.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+          <div class="text-[10px] text-slate-500 font-mono">@IDR ${priceNum.toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
         </td>
       </tr>
     `;
@@ -776,7 +776,7 @@ function toggleTransferType(mode) {
     if (mrNoEl) mrNoEl.required = true;
     if (petugasEl) petugasEl.required = true;
 
-    if (btnLbl) btnLbl.innerText = "⚡ Execute Internal Tank Transfer";
+    if (btnLbl) btnLbl.innerText = "Execute Internal Tank Transfer";
   }
 
   updateTransferTargetOptions();
@@ -1077,7 +1077,7 @@ function toggleReturnType(mode) {
     if (bannerTxt) {
       bannerTxt.innerHTML = '<b>Vendor Inbound Reversal:</b> Returning defective/excess drums to supplier. Storage stock will be <b>deducted</b> (anti-minus validated).';
     }
-    if (btnLbl) btnLbl.innerText = '↩️ Commit Vendor DO Inbound Reversal';
+    if (btnLbl) btnLbl.innerText = 'Commit Vendor DO Inbound Reversal';
   } else {
     pFleet?.classList.remove('hidden');
     pVendor?.classList.add('hidden');
@@ -1089,7 +1089,7 @@ function toggleReturnType(mode) {
     if (bannerTxt) {
       bannerTxt.innerHTML = '<b>Fleet Dispense Reversal:</b> Returning lubricant to tank from heavy equipment. Storage stock will <b>increase</b> and fleet consumption will be <b>deducted</b>.';
     }
-    if (btnLbl) btnLbl.innerText = '↩️ Commit Fleet Dispense Reversal';
+    if (btnLbl) btnLbl.innerText = 'Commit Fleet Dispense Reversal';
   }
 }
 
