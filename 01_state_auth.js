@@ -10,7 +10,7 @@
 // ==========================================
 // 1. GLOBAL CONFIGURATION & STATE
 // ==========================================
-const GAS_API_URL = "https://script.google.com/macros/s/AKfycbx2JMKLEla_q7_EkeyZFtx4sx6HvZ6VObqY4S8DQCG0pNJsCqv3hHdwBpWB7z8fkeZkNg/exec";
+const GAS_API_URL = "https://log-system.adie-p-bjm.workers.dev/";
 
 let currentUser = null;
 let currentFullName = "";
