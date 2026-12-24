@@ -801,17 +801,17 @@
             </div>
 
             <div class="overflow-x-auto max-h-[480px] overflow-y-auto border border-slate-100 rounded-2xl">
-              <table class="w-full text-left text-xs min-w-[760px]">
+              <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50 text-slate-600 font-bold uppercase tracking-wider text-[10px] sticky top-0 z-10 shadow-sm">
                   <tr>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">Date</th>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">Source Storage</th>
-                    <th class="py-2.5 px-3 bg-slate-50">Lubricant Item</th>
-                    <th class="py-2.5 px-3 bg-slate-50 text-right whitespace-nowrap">Qty (L/kg)</th>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">Unit ID</th>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">HM</th>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">Charge Site</th>
-                    <th class="py-2.5 px-3 bg-slate-50 whitespace-nowrap">Issued For</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">Date</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">Storage</th>
+                    <th class="py-2.5 px-2 bg-slate-50">Lubricant Item</th>
+                    <th class="py-2.5 px-2 bg-slate-50 text-right whitespace-nowrap">Qty</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">Unit ID &amp; Description</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">HM</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">Site</th>
+                    <th class="py-2.5 px-2 bg-slate-50 whitespace-nowrap">Issued For</th>
                   </tr>
                 </thead>
                 <tbody id="tableRecentOut" class="divide-y divide-slate-100"></tbody>
@@ -820,7 +820,10 @@
 
             <!-- Smart Footer Hint (English) -->
             <div id="footerHintRecentOut" class="mt-2.5 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-              <span id="lblDispenseFooterText">Showing last 7 days of records. Need to view earlier transactions this month?</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="lblDispenseFooterText">Showing last 7 days of records. Need to view earlier transactions this month?</span>
+                <span id="lblDispenseFilteredSummary" class="hidden px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-[10px]"></span>
+              </div>
               <button type="button" id="btnSwitchDispenseMTD" onclick="handleDispenseRangeChange('MTD')" class="font-extrabold text-amber-700 hover:text-amber-800 hover:underline inline-flex items-center gap-1 transition-colors">
                 <i class="fa-solid fa-calendar-days text-[10px]"></i>
                 <span>Load Full Month (MTD)</span>

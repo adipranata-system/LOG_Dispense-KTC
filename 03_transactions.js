@@ -332,37 +332,72 @@ async function fetchRecentPartOut(overrideMode) {
   }
 }
 
+function getUnitDescForLog(row) {
+  if (row.unitDescription && String(row.unitDescription).trim() && row.unitDescription !== '-') {
+    return String(row.unitDescription).trim();
+  }
+  const u = liveUnits.find(it => String(it.unitId) === String(row.unitId));
+  return u && u.desc ? u.desc : '-';
+}
+
+function getItemUnitBadge(partNumber) {
+  const it = liveItems.find(i => String(i.partNumber) === String(partNumber));
+  const rawSat = String(it?.satuan || 'LTR').trim().toUpperCase();
+  return (rawSat === 'KG' || rawSat === 'KGM') ? 'Kg' : 'L';
+}
+
 function renderRecentOutRows(data) {
   const tbody = document.getElementById('tableRecentOut');
+  const summaryEl = document.getElementById('lblDispenseFilteredSummary');
   if (!tbody) return;
   tbody.innerHTML = '';
   if (!data || data.length === 0) {
     tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">No dispense records found for current period.</td></tr>';
+    if (summaryEl) summaryEl.classList.add('hidden');
     return;
   }
+
+  let totalQtySum = 0;
+  let rowsHtml = '';
   data.forEach(row => {
+    const qtyNum = Math.round(Number(row.qty) || 0);
+    totalQtySum += qtyNum;
+    const unitBadge = getItemUnitBadge(row.partNumber);
+    const unitDesc = getUnitDescForLog(row);
     const rowCharge = row.chargeSite || row.site || currentSite;
     const isCross = (rowCharge && rowCharge !== currentSite);
-    tbody.innerHTML += `
+    const ketText = row.keterangan && row.keterangan !== '-' ? String(row.keterangan).trim() : '';
+
+    rowsHtml += `
       <tr class="hover:bg-amber-50/50 transition-colors font-medium text-slate-700">
-        <td class="py-2.5 px-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.sourceStorage)}</td>
-        <td class="py-2.5 px-3">
+        <td class="py-2 px-2 whitespace-nowrap text-slate-500 font-mono text-[11px]">${escapeHtml(row.tanggal)}</td>
+        <td class="py-2 px-2 whitespace-nowrap font-bold text-slate-800">${escapeHtml(row.sourceStorage)}</td>
+        <td class="py-2 px-2">
           <div class="font-bold text-slate-900 leading-tight font-mono">${escapeHtml(row.partNumber)}</div>
-          <div class="text-[10px] text-slate-400 truncate max-w-[280px] leading-tight">${escapeHtml(row.partDescription)}</div>
+          <div class="text-[10px] text-slate-400 truncate max-w-[200px] leading-tight" title="${escapeHtml(row.partDescription)}">${escapeHtml(row.partDescription)}</div>
         </td>
-        <td class="py-2.5 px-3 text-right font-black font-mono text-amber-700 whitespace-nowrap">${Math.round(Number(row.qty)).toLocaleString('en-US')}</td>
-        <td class="py-2.5 px-3 font-bold text-slate-800 whitespace-nowrap font-mono">${escapeHtml(row.unitId)}</td>
-        <td class="py-2.5 px-3 font-mono text-slate-500 whitespace-nowrap text-[11px]">${escapeHtml(row.hm || '-')}</td>
-        <td class="py-2.5 px-3 whitespace-nowrap">
-          <span class="px-2.5 py-0.5 rounded text-[10px] font-extrabold font-mono ${isCross ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'}">${escapeHtml(rowCharge)}</span>
+        <td class="py-2 px-2 text-right font-black font-mono text-amber-700 whitespace-nowrap">${qtyNum.toLocaleString('en-US')} <span class="text-[9px] font-sans font-semibold text-slate-400">${unitBadge}</span></td>
+        <td class="py-2 px-2">
+          <div class="font-bold text-slate-800 whitespace-nowrap font-mono leading-tight">${escapeHtml(row.unitId)}</div>
+          <div class="text-[10px] text-slate-400 truncate max-w-[165px] leading-tight" title="${escapeHtml(unitDesc)}">${escapeHtml(unitDesc)}</div>
         </td>
-        <td class="py-2.5 px-3 whitespace-nowrap">
-          <span class="px-2.5 py-0.5 rounded-md text-[9px] font-bold ${row.issuedFor === 'SERVICE' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(row.issuedFor)}</span>
+        <td class="py-2 px-2 font-mono text-slate-500 whitespace-nowrap text-[11px]">${escapeHtml(row.hm || '-')}</td>
+        <td class="py-2 px-2 whitespace-nowrap">
+          <span class="px-2 py-0.5 rounded text-[10px] font-extrabold font-mono ${isCross ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'}">${escapeHtml(rowCharge)}</span>
+        </td>
+        <td class="py-2 px-2">
+          <span class="px-2 py-0.5 rounded-md text-[9px] font-bold whitespace-nowrap ${row.issuedFor === 'SERVICE' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">${escapeHtml(row.issuedFor)}</span>
+          ${ketText ? `<div class="text-[10px] text-slate-400 truncate max-w-[120px] leading-tight mt-0.5" title="${escapeHtml(ketText)}">${escapeHtml(ketText)}</div>` : ''}
         </td>
       </tr>
     `;
   });
+  tbody.innerHTML = rowsHtml;
+
+  if (summaryEl) {
+    summaryEl.innerText = `Total: ${totalQtySum.toLocaleString('en-US')} L/Kg (${data.length} tx)`;
+    summaryEl.classList.remove('hidden');
+  }
 }
 
 function filterRecentOutTable() {
@@ -373,7 +408,8 @@ function filterRecentOutTable() {
   const filtered = rawRecentOutData.filter(row => {
     const matchCat = !cat || String(row.issuedFor || '').toUpperCase() === cat;
     const matchStorage = !storage || String(row.sourceStorage || '').toLowerCase() === storage;
-    const matchText = !q || `${row.unitId} ${row.partNumber} ${row.partDescription} ${row.sourceStorage} ${row.chargeSite || ''} ${row.keterangan || ''} ${row.tanggal}`.toLowerCase().includes(q);
+    const unitDesc = getUnitDescForLog(row);
+    const matchText = !q || `${row.unitId} ${unitDesc} ${row.partNumber} ${row.partDescription} ${row.sourceStorage} ${row.chargeSite || ''} ${row.keterangan || ''} ${row.tanggal}`.toLowerCase().includes(q);
     return matchCat && matchStorage && matchText;
   });
   renderRecentOutRows(filtered);
