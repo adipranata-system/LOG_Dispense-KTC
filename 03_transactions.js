@@ -226,22 +226,59 @@ async function submitPartOutData() {
 
 let dispenseLogRangeMode = '7D';
 
+function initOperationalPeriodFilters() {
+  const now = new Date();
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const currM = monthNames[now.getMonth()];
+  const currY = now.getFullYear();
+  ['Out', 'In', 'Mutasi', 'Return'].forEach(sfx => {
+    const mEl = document.getElementById(`monthFilter${sfx}`);
+    const yEl = document.getElementById(`yearFilter${sfx}`);
+    if (mEl && !mEl.dataset.initialized) { mEl.value = currM; mEl.dataset.initialized = '1'; }
+    if (yEl && !yEl.value) yEl.value = currY;
+  });
+}
+
+function handleTabPeriodChange(tabKey, mode) {
+  initOperationalPeriodFilters();
+  const map = {
+    IN: { wrap: 'periodFilterInWrap', fn: fetchRecentPartIn },
+    MUTASI: { wrap: 'periodFilterMutasiWrap', fn: fetchRecentMutasi },
+    RETURN: { wrap: 'periodFilterReturnWrap', fn: fetchRecentReturns }
+  };
+  const cfg = map[tabKey];
+  if (!cfg) return;
+  const wrap = document.getElementById(cfg.wrap);
+  if (wrap) wrap.classList.toggle('hidden', mode !== 'PERIOD');
+  cfg.fn();
+}
+
 function handleDispenseRangeChange(newMode) {
+  initOperationalPeriodFilters();
   const mode = String(newMode || '7D').trim().toUpperCase();
   dispenseLogRangeMode = mode;
 
   const sel = document.getElementById('rangeFilterOut');
   if (sel && sel.value !== mode) sel.value = mode;
+  const wrap = document.getElementById('periodFilterOutWrap');
+  if (wrap) wrap.classList.toggle('hidden', mode !== 'PERIOD');
 
   fetchRecentPartOut(mode);
 }
 
-function updateDispenseRangeUI(mode, count) {
+function updateDispenseRangeUI(mode, count, monthLabel = '', yearLabel = '') {
   const subEl = document.getElementById('lblDispenseLogSubtitle');
   const footerTextEl = document.getElementById('lblDispenseFooterText');
   const switchBtnEl = document.getElementById('btnSwitchDispenseMTD');
 
-  if (mode === 'MTD') {
+  if (mode === 'PERIOD') {
+    if (subEl) subEl.innerText = `Showing ${count} operational records for ${monthLabel} ${yearLabel}`;
+    if (footerTextEl) footerTextEl.innerText = `Displaying historical records for ${monthLabel} ${yearLabel} (${count} entries).`;
+    if (switchBtnEl) {
+      switchBtnEl.setAttribute('onclick', "handleDispenseRangeChange('7D')");
+      switchBtnEl.innerHTML = '<i class="fa-solid fa-bolt text-[10px]"></i><span>Back to Last 7 Days</span>';
+    }
+  } else if (mode === 'MTD') {
     if (subEl) subEl.innerText = `Showing all ${count} operational records for current month (MTD)`;
     if (footerTextEl) footerTextEl.innerText = `Displaying complete Month-to-Date (MTD) records (${count} entries).`;
     if (switchBtnEl) {
@@ -259,6 +296,7 @@ function updateDispenseRangeUI(mode, count) {
 }
 
 async function fetchRecentPartOut(overrideMode) {
+  initOperationalPeriodFilters();
   const tbody = document.getElementById('tableRecentOut');
   if (!tbody) return;
 
@@ -266,16 +304,28 @@ async function fetchRecentPartOut(overrideMode) {
   const mode = String(overrideMode || (sel ? sel.value : dispenseLogRangeMode) || '7D').trim().toUpperCase();
   dispenseLogRangeMode = mode;
   if (sel && sel.value !== mode) sel.value = mode;
+  const wrap = document.getElementById('periodFilterOutWrap');
+  if (wrap) wrap.classList.toggle('hidden', mode !== 'PERIOD');
 
-  const loadingText = mode === 'MTD'
-    ? 'Loading full Month-to-Date (MTD) dispense log...'
-    : 'Loading last 7 days dispense log...';
+  const reqPayload = { site: currentSite, rangeMode: mode };
+  let mLbl = '';
+  let yLbl = '';
+  if (mode === 'PERIOD') {
+    mLbl = document.getElementById('monthFilterOut')?.value || '';
+    yLbl = document.getElementById('yearFilterOut')?.value || '';
+    reqPayload.month = mLbl;
+    reqPayload.year = yLbl;
+  }
+
+  const loadingText = mode === 'PERIOD'
+    ? `Loading dispense log for ${mLbl} ${yLbl}...`
+    : (mode === 'MTD' ? 'Loading full Month-to-Date (MTD) dispense log...' : 'Loading last 7 days dispense log...');
   tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>${loadingText}</td></tr>`;
 
-  const res = await callBackend('GET_RECENT_OUT', { site: currentSite, rangeMode: mode });
+  const res = await callBackend('GET_RECENT_OUT', reqPayload);
   if (res.success && res.data) {
     rawRecentOutData = res.data;
-    updateDispenseRangeUI(mode, rawRecentOutData.length);
+    updateDispenseRangeUI(mode, rawRecentOutData.length, mLbl, yLbl);
     filterRecentOutTable();
   } else {
     tbody.innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-400">Failed to load dispense records.</td></tr>';
@@ -703,13 +753,20 @@ async function submitPartInData() {
 }
 
 async function fetchRecentPartIn() {
+  initOperationalPeriodFilters();
   const tbody = document.getElementById('tableRecentIn');
   if (!tbody) return;
+  const pMode = document.getElementById('periodModeIn')?.value || 'CURRENT';
+  const reqPayload = { site: currentSite };
+  if (pMode === 'PERIOD') {
+    reqPayload.month = document.getElementById('monthFilterIn')?.value || '';
+    reqPayload.year = document.getElementById('yearFilterIn')?.value || '';
+  }
   tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading inbound records...</td></tr>';
-  const res = await callBackend('GET_RECENT_IN', { site: currentSite });
+  const res = await callBackend('GET_RECENT_IN', reqPayload);
   if (res.success && res.data) {
     rawRecentInData = res.data;
-    renderRecentInRows(rawRecentInData);
+    filterRecentInTable();
   } else {
     tbody.innerHTML = '<tr><td colspan="6" class="p-4 text-center text-slate-400">Failed to load inbound records.</td></tr>';
   }
@@ -1051,13 +1108,20 @@ async function submitTransferData() {
 }
 
 async function fetchRecentMutasi() {
+  initOperationalPeriodFilters();
   const tbody = document.getElementById('tableRecentMutasi');
   if (!tbody) return;
+  const pMode = document.getElementById('periodModeMutasi')?.value || 'CURRENT';
+  const reqPayload = { site: currentSite };
+  if (pMode === 'PERIOD') {
+    reqPayload.month = document.getElementById('monthFilterMutasi')?.value || '';
+    reqPayload.year = document.getElementById('yearFilterMutasi')?.value || '';
+  }
   tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading transfer log...</td></tr>';
-  const res = await callBackend('GET_RECENT_MUTASI', { site: currentSite });
+  const res = await callBackend('GET_RECENT_MUTASI', reqPayload);
   if (res.success && res.data) {
     rawRecentMutasiData = res.data;
-    renderRecentMutasiRows(rawRecentMutasiData);
+    filterRecentMutasiTable();
   } else {
     tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-400">Failed to load transfer log.</td></tr>';
   }
@@ -1280,13 +1344,20 @@ async function submitReturnData() {
 }
 
 async function fetchRecentReturns() {
+  initOperationalPeriodFilters();
   const tbody = document.getElementById('tableRecentReturns');
   if (!tbody) return;
+  const pMode = document.getElementById('periodModeReturn')?.value || 'CURRENT';
+  const reqPayload = { site: currentSite };
+  if (pMode === 'PERIOD') {
+    reqPayload.month = document.getElementById('monthFilterReturn')?.value || '';
+    reqPayload.year = document.getElementById('yearFilterReturn')?.value || '';
+  }
   tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Loading reversal log...</td></tr>';
-  const res = await callBackend('GET_RECENT_RETURNS', { site: currentSite });
+  const res = await callBackend('GET_RECENT_RETURNS', reqPayload);
   if (res.success && res.data) {
     rawRecentReturnData = res.data;
-    renderRecentReturnRows(rawRecentReturnData);
+    filterRecentReturnTable();
   } else {
     tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">Failed to load reversal records.</td></tr>';
   }

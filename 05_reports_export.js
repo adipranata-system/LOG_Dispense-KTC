@@ -453,7 +453,7 @@ async function refreshSystemData(isUserClick = false) {
   if (btn) btn.disabled = true;
 
   try {
-    await fetchInitialMasterData();
+    await fetchInitialMasterData(isUserClick);
     initAppDashboard();
     if (isUserClick) {
       showModalAlert(

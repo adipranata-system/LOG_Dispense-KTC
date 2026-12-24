@@ -614,10 +614,10 @@ function switchTab(targetTabId) {
 // ==========================================
 // 6. MASTER DATA LOADER
 // ==========================================
-async function fetchInitialMasterData() {
+async function fetchInitialMasterData(forceRefresh = false) {
   const cacheKey = `ktc_lds_master_${currentSite}`;
   let dataObj = null;
-  const res = await callBackend('GET_INITIAL_DATA', { site: currentSite });
+  const res = await callBackend('GET_INITIAL_DATA', { site: currentSite, forceRefresh: forceRefresh });
   if (res.success && res.data) {
     dataObj = res.data;
     try {

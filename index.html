@@ -749,11 +749,20 @@
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Monthly Dispense Log</h3>
                 <p id="lblDispenseLogSubtitle" class="text-[10px] text-slate-400">Showing last 7 days operational records for fast loading</p>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <select id="rangeFilterOut" onchange="handleDispenseRangeChange(this.value)" title="Select transaction display window" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer">
                   <option value="7D" selected>Last 7 Days</option>
                   <option value="MTD">Full Month (MTD)</option>
+                  <option value="PERIOD">Month &amp; Year</option>
                 </select>
+                <div id="periodFilterOutWrap" class="hidden flex items-center gap-1">
+                  <select id="monthFilterOut" onchange="fetchRecentPartOut('PERIOD')" class="px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold border border-slate-200">
+                    <option value="Jan">Jan</option><option value="Feb">Feb</option><option value="Mar">Mar</option><option value="Apr">Apr</option>
+                    <option value="May">May</option><option value="Jun">Jun</option><option value="Jul">Jul</option><option value="Aug">Aug</option>
+                    <option value="Sep">Sep</option><option value="Oct">Oct</option><option value="Nov">Nov</option><option value="Dec">Dec</option>
+                  </select>
+                  <input type="number" id="yearFilterOut" min="2020" max="2099" onchange="fetchRecentPartOut('PERIOD')" class="w-16 px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold font-mono border border-slate-200 text-center">
+                </div>
                 <button onclick="downloadCSV('OUT')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                   <i class="fa-solid fa-file-excel text-emerald-600"></i>
                   <span>Export CSV</span>
@@ -1001,7 +1010,19 @@
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Monthly Inbound Receiving Log</h3>
                 <p class="text-[10px] text-slate-400">Inventory replenishment records arranged by waybill sequence</p>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="periodModeIn" onchange="handleTabPeriodChange('IN', this.value)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 cursor-pointer">
+                  <option value="CURRENT" selected>Current Month</option>
+                  <option value="PERIOD">Month &amp; Year</option>
+                </select>
+                <div id="periodFilterInWrap" class="hidden flex items-center gap-1">
+                  <select id="monthFilterIn" onchange="fetchRecentPartIn()" class="px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold border border-slate-200">
+                    <option value="Jan">Jan</option><option value="Feb">Feb</option><option value="Mar">Mar</option><option value="Apr">Apr</option>
+                    <option value="May">May</option><option value="Jun">Jun</option><option value="Jul">Jul</option><option value="Aug">Aug</option>
+                    <option value="Sep">Sep</option><option value="Oct">Oct</option><option value="Nov">Nov</option><option value="Dec">Dec</option>
+                  </select>
+                  <input type="number" id="yearFilterIn" min="2020" max="2099" onchange="fetchRecentPartIn()" class="w-16 px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold font-mono border border-slate-200 text-center">
+                </div>
                 <button onclick="downloadCSV('IN')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                   <i class="fa-solid fa-file-excel text-emerald-600"></i>
                   <span>Export CSV</span>
@@ -1212,7 +1233,19 @@
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Transfer & Dispatch Log</h3>
                 <p class="text-[10px] text-slate-400">Audit trail of internal storage movements and inter-site shipments</p>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="periodModeMutasi" onchange="handleTabPeriodChange('MUTASI', this.value)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 cursor-pointer">
+                  <option value="CURRENT" selected>Current Month</option>
+                  <option value="PERIOD">Month &amp; Year</option>
+                </select>
+                <div id="periodFilterMutasiWrap" class="hidden flex items-center gap-1">
+                  <select id="monthFilterMutasi" onchange="fetchRecentMutasi()" class="px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold border border-slate-200">
+                    <option value="Jan">Jan</option><option value="Feb">Feb</option><option value="Mar">Mar</option><option value="Apr">Apr</option>
+                    <option value="May">May</option><option value="Jun">Jun</option><option value="Jul">Jul</option><option value="Aug">Aug</option>
+                    <option value="Sep">Sep</option><option value="Oct">Oct</option><option value="Nov">Nov</option><option value="Dec">Dec</option>
+                  </select>
+                  <input type="number" id="yearFilterMutasi" min="2020" max="2099" onchange="fetchRecentMutasi()" class="w-16 px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold font-mono border border-slate-200 text-center">
+                </div>
                 <button onclick="downloadCSV('MUTASI')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                   <i class="fa-solid fa-file-excel text-emerald-600"></i>
                   <span>Export CSV</span>
@@ -1453,7 +1486,19 @@
                 <h3 class="text-sm sm:text-base font-extrabold text-slate-900">Return & Reversal Audit Log</h3>
                 <p class="text-[10px] text-slate-400">Chronological audit trail of inventory balancing entries</p>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="periodModeReturn" onchange="handleTabPeriodChange('RETURN', this.value)" class="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl text-xs font-bold border border-slate-200 cursor-pointer">
+                  <option value="CURRENT" selected>Current Month</option>
+                  <option value="PERIOD">Month &amp; Year</option>
+                </select>
+                <div id="periodFilterReturnWrap" class="hidden flex items-center gap-1">
+                  <select id="monthFilterReturn" onchange="fetchRecentReturns()" class="px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold border border-slate-200">
+                    <option value="Jan">Jan</option><option value="Feb">Feb</option><option value="Mar">Mar</option><option value="Apr">Apr</option>
+                    <option value="May">May</option><option value="Jun">Jun</option><option value="Jul">Jul</option><option value="Aug">Aug</option>
+                    <option value="Sep">Sep</option><option value="Oct">Oct</option><option value="Nov">Nov</option><option value="Dec">Dec</option>
+                  </select>
+                  <input type="number" id="yearFilterReturn" min="2020" max="2099" onchange="fetchRecentReturns()" class="w-16 px-2 py-1.5 bg-slate-100 text-slate-800 rounded-xl text-xs font-bold font-mono border border-slate-200 text-center">
+                </div>
                 <button onclick="downloadCSV('RETURN')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm">
                   <i class="fa-solid fa-file-excel text-emerald-600"></i>
                   <span>Export CSV</span>
