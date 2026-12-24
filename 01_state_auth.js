@@ -657,6 +657,10 @@ async function fetchInitialMasterData(forceRefresh = false) {
     renderRetUnitDropdownItems(liveUnits);
     renderRetSupplierDropdownItems(liveSuppliers);
     renderRetPartDropdownItems(liveItems);
+
+    if (rawRecentOutData.length > 0 && typeof filterRecentOutTable === 'function') {
+      filterRecentOutTable();
+    }
   }
 }
 
