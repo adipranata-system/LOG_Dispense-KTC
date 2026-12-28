@@ -252,6 +252,7 @@ async function triggerGeminiAiAnalysis() {
         kpi: execReportData.kpi,
         modelBreakdown: execReportData.modelBreakdown,
         purposeBreakdown: execReportData.purposeBreakdown,
+        chargeSiteBreakdown: execReportData.chargeSiteBreakdown || [],
         topUnits: execReportData.topUnits,
         vendorSummary: execReportData.vendorSummary
       }
@@ -480,19 +481,68 @@ function renderExecutiveReportPaper() {
     : '<tr><td colspan="5" class="py-3 text-center text-slate-400 italic">Tidak ada data peruntukan.</td></tr>';
 
   const topUnitsHtml = (d.topUnits && d.topUnits.length > 0)
-    ? d.topUnits.map((u, idx) => `
+    ? d.topUnits.map((u, idx) => {
+        const isCrossSite = (u.chargeSite && u.chargeSite !== m.site);
+        const csBadgeCls = isCrossSite
+          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+          : 'bg-slate-100 text-slate-700';
+        return `
         <tr class="border-b border-slate-200 even:bg-slate-50/60 avoid-page-break">
           <td class="py-1.5 px-2 text-center font-mono font-bold">${idx + 1}</td>
           <td class="py-1.5 px-2 font-black font-mono text-slate-900">${u.unitId}</td>
           <td class="py-1.5 px-2 font-semibold text-slate-700">${u.model}</td>
           <td class="py-1.5 px-2 text-slate-600">${u.desc}</td>
-          <td class="py-1.5 px-2 text-center font-mono text-[10px]">${u.chargeSite}</td>
+          <td class="py-1.5 px-2 text-center font-mono text-[10px]">
+            <span class="px-2 py-0.5 rounded font-extrabold ${csBadgeCls}">${u.chargeSite}</span>
+          </td>
           <td class="py-1.5 px-2 text-center font-mono">${u.txCount}</td>
           <td class="py-1.5 px-2 text-right font-mono font-black text-amber-800">${u.qty.toLocaleString('id-ID')} L</td>
           <td class="py-1.5 px-2 text-right font-mono font-semibold">Rp ${u.cost.toLocaleString('id-ID')}</td>
         </tr>
-      `).join('')
+      `;
+      }).join('')
     : '<tr><td colspan="8" class="py-4 text-center text-slate-400 italic">Belum ada data pemakaian unit pada periode ini.</td></tr>';
+
+  const hasMultiChargeSite = Array.isArray(d.chargeSiteBreakdown) && d.chargeSiteBreakdown.length > 1;
+  const costCardSubHtml = hasMultiChargeSite
+    ? d.chargeSiteBreakdown.map(cs => `<span class="font-bold ${cs.chargeSite !== m.site ? 'text-blue-700' : 'text-slate-700'}">${cs.chargeSite}</span>: Rp ${cs.cost.toLocaleString('id-ID')} (${cs.costSharePct}%)`).join(' • ')
+    : 'Valuasi pemakaian aktual';
+  const chargeSiteSectionHtml = hasMultiChargeSite
+    ? `
+      <div class="mt-4 avoid-page-break">
+        <h3 class="text-[11px] font-black uppercase text-slate-800 mb-2">3.4. Rekapitulasi Beban Biaya per Charge Site (Cost Allocation)</h3>
+        <table class="w-full text-left text-[10px] border border-slate-300">
+          <thead class="bg-slate-100 text-slate-800 font-bold uppercase text-[9px]">
+            <tr>
+              <th class="py-1.5 px-2">Charge Site</th>
+              <th class="py-1.5 px-2 text-center">Unit Aktif</th>
+              <th class="py-1.5 px-2 text-center">Frekuensi</th>
+              <th class="py-1.5 px-2 text-right">Total Volume (L/Kg)</th>
+              <th class="py-1.5 px-2 text-right">Porsi Biaya</th>
+              <th class="py-1.5 px-2 text-right">Estimasi Biaya (IDR)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${d.chargeSiteBreakdown.map(cs => {
+              const isCross = (cs.chargeSite !== m.site);
+              return `
+                <tr class="border-b border-slate-200 even:bg-slate-50/60">
+                  <td class="py-1.5 px-2 font-mono">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-extrabold ${isCross ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-800'}">${cs.chargeSite}</span>
+                  </td>
+                  <td class="py-1.5 px-2 text-center font-mono">${cs.unitCount} unit</td>
+                  <td class="py-1.5 px-2 text-center font-mono">${cs.txCount}x</td>
+                  <td class="py-1.5 px-2 text-right font-mono font-bold text-amber-800">${cs.qty.toLocaleString('id-ID')} L</td>
+                  <td class="py-1.5 px-2 text-right font-mono">${cs.costSharePct}%</td>
+                  <td class="py-1.5 px-2 text-right font-mono font-black text-slate-900">Rp ${cs.cost.toLocaleString('id-ID')}</td>
+                </tr>
+              `;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+    `
+    : '';
 
   // --- BAB IV: VENDOR (TANPA KOLOM "NO"), MUTASI & RETURN ---
   const vendorHtml = (d.vendorSummary && d.vendorSummary.length > 0)
@@ -550,10 +600,13 @@ function renderExecutiveReportPaper() {
           const rowsHtml = st.rows.map(rw => {
             const cleanRemarks = String(rw.remarks || '').replace(/^(\[RETURN UNIT\]\s*)+/i, '[RETURN UNIT] ');
             const shortDesc = formatShortPartDesc_(rw.partDesc, 34);
+            const crossTag = (rw.chargeSite && rw.chargeSite !== m.site)
+              ? `<span class="ml-1 px-1 py-0.2 rounded bg-blue-100 text-blue-800 text-[8.5px] font-bold">[${rw.chargeSite}]</span>`
+              : '';
             return `
             <tr class="border-b border-slate-200/80 even:bg-slate-50/50 avoid-page-break">
               <td class="py-1 px-2 font-mono whitespace-nowrap text-slate-600">${rw.tanggal}</td>
-              <td class="py-1 px-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${rw.docOrUnit}</td>
+              <td class="py-1 px-2 font-mono font-semibold text-slate-800 whitespace-nowrap">${rw.docOrUnit}${crossTag}</td>
               <td class="py-1 px-2 whitespace-nowrap">
                 <span class="font-mono font-bold text-slate-900">${rw.partNumber}</span>
                 <span class="text-slate-500 text-[9px] ml-1">${shortDesc}</span>
@@ -671,7 +724,7 @@ function renderExecutiveReportPaper() {
           <div class="p-3 rounded-xl border border-slate-200 bg-white">
             <span class="text-[9.5px] font-bold uppercase text-slate-400 block">Estimasi Beban Biaya</span>
             <span class="text-base font-black font-mono text-slate-900">Rp ${k.totalConsumeCost.toLocaleString('id-ID')}</span>
-            <span class="text-[10px] text-slate-500 block mt-0.5">Valuasi pemakaian aktual</span>
+            <span class="text-[10px] text-slate-500 block mt-0.5 leading-snug">${costCardSubHtml}</span>
           </div>
           <div class="p-3 rounded-xl border border-slate-200 bg-white">
             <span class="text-[9.5px] font-bold uppercase text-slate-400 block">Total Penerimaan DO</span>
@@ -749,6 +802,7 @@ function renderExecutiveReportPaper() {
             <tbody>${topUnitsHtml}</tbody>
           </table>
         </div>
+        ${chargeSiteSectionHtml}
       </div>
 
       <!-- BAB IV: PASOKAN VENDOR, MUTASI & AUDIT KOREKSI -->
@@ -1050,7 +1104,9 @@ async function printExecutiveReportPDF() {
       {
         label: 'ESTIMASI BEBAN BIAYA',
         value: `Rp ${k.totalConsumeCost.toLocaleString('id-ID')}`,
-        sub: 'Valuasi pemakaian aktual',
+        sub: (Array.isArray(d.chargeSiteBreakdown) && d.chargeSiteBreakdown.length > 1)
+          ? d.chargeSiteBreakdown.map(cs => `${cs.chargeSite}: Rp ${cs.cost.toLocaleString('id-ID')}`).join(' | ')
+          : 'Valuasi pemakaian aktual',
         rgb: [15, 23, 42]
       },
       {
@@ -1331,13 +1387,61 @@ async function printExecutiveReportPDF() {
       columnStyles: {
         0: { halign: 'center', cellWidth: 12 },
         1: { fontStyle: 'bold' },
-        4: { halign: 'center' },
+        4: { halign: 'center', fontStyle: 'bold' },
         5: { halign: 'center' },
         6: { halign: 'right', fontStyle: 'bold', textColor: [146, 64, 14] },
         7: { halign: 'right', fontStyle: 'bold' }
+      },
+      didParseCell: function (data) {
+        if (data.section === 'body' && data.column.index === 4 && String(data.cell.raw || '').trim() !== m.site) {
+          data.cell.styles.textColor = [29, 78, 216];
+        }
       }
     });
-    curY = doc.lastAutoTable.finalY + 7;
+    curY = doc.lastAutoTable.finalY + 5;
+
+    // 3.4 Rekapitulasi Charge Site (hanya muncul bila > 1 chargeSite, misal TTLP + 12BBML)
+    if (Array.isArray(d.chargeSiteBreakdown) && d.chargeSiteBreakdown.length > 1) {
+      ensureSpace(18);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.5);
+      doc.setTextColor(15, 23, 42);
+      doc.text('3.4. Rekapitulasi Beban Biaya per Charge Site (Cost Allocation)', marginX, curY);
+      curY += 2.5;
+
+      doc.autoTable({
+        startY: curY,
+        margin: { left: marginX, right: marginX, bottom: 16 },
+        head: [['Charge Site', 'Unit Aktif', 'Frekuensi', 'Total Volume (L/Kg)', 'Porsi Biaya (%)', 'Estimasi Biaya (IDR)']],
+        body: d.chargeSiteBreakdown.map(cs => [
+          cs.chargeSite,
+          `${cs.unitCount} unit`,
+          `${cs.txCount}x`,
+          `${cs.qty.toLocaleString('id-ID')} L`,
+          `${cs.costSharePct}%`,
+          `Rp ${cs.cost.toLocaleString('id-ID')}`
+        ]),
+        theme: 'grid',
+        styles: { fontSize: 7.5, cellPadding: 1.8 },
+        headStyles: { fillColor: [30, 41, 59], textColor: [255, 255, 255], fontStyle: 'bold' },
+        columnStyles: {
+          0: { fontStyle: 'bold' },
+          1: { halign: 'center' },
+          2: { halign: 'center' },
+          3: { halign: 'right', fontStyle: 'bold', textColor: [146, 64, 14] },
+          4: { halign: 'right' },
+          5: { halign: 'right', fontStyle: 'bold' }
+        },
+        didParseCell: function (data) {
+          if (data.section === 'body' && data.column.index === 0 && String(data.cell.raw || '').trim() !== m.site) {
+            data.cell.styles.textColor = [29, 78, 216];
+          }
+        }
+      });
+      curY = doc.lastAutoTable.finalY + 7;
+    } else {
+      curY += 2;
+    }
 
     // ------------------------------------------
     // BAB IV. REKAPITULASI PASOKAN VENDOR, MUTASI & AUDIT KOREKSI (SMART FLOW)
@@ -1469,9 +1573,10 @@ async function printExecutiveReportPDF() {
 
         const ledgerRows = st.rows.map(rw => {
           const cleanRemarks = String(rw.remarks || '').replace(/^(\[RETURN UNIT\]\s*)+/i, '[RETURN UNIT] ');
+          const crossTag = (rw.chargeSite && rw.chargeSite !== m.site) ? ` [${rw.chargeSite}]` : '';
           return [
             rw.tanggal,
-            rw.docOrUnit,
+            `${rw.docOrUnit}${crossTag}`,
             `${rw.partNumber} — ${formatShortPartDesc_(rw.partDesc, 32)}`,
             rw.qtyIn > 0 ? `+${rw.qtyIn.toLocaleString('id-ID')}` : '-',
             rw.qtyOut > 0 ? `-${rw.qtyOut.toLocaleString('id-ID')}` : '-',
