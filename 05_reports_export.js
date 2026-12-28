@@ -435,6 +435,34 @@ function handleModalKeydown(e) {
   }
 }
 
+function showModalConfirm(title, message, onConfirm) {
+  const box = document.getElementById('modalConfirmBox');
+  const titleEl = document.getElementById('modalConfirmTitle');
+  const msgEl = document.getElementById('modalConfirmMsg');
+  const cancelBtn = document.getElementById('modalBtnConfirmCancel');
+  if (titleEl) titleEl.innerText = title || 'Verification Required';
+  if (msgEl) msgEl.innerText = message || 'Are you sure you want to proceed?';
+  confirmModalCallback = typeof onConfirm === 'function' ? onConfirm : null;
+  box?.classList.remove('hidden');
+  setTimeout(() => { if (cancelBtn) cancelBtn.focus(); }, 50);
+}
+
+function closeModalConfirm(confirmed) {
+  document.getElementById('modalConfirmBox')?.classList.add('hidden');
+  const cb = confirmModalCallback;
+  confirmModalCallback = null;
+  if (confirmed && typeof cb === 'function') {
+    cb();
+  }
+}
+
+function handleConfirmKeydown(e) {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    closeModalConfirm(false);
+  }
+}
+
 function openAboutModal() {
   document.getElementById('modalAboutSystem')?.classList.remove('hidden');
 }

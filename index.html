@@ -580,7 +580,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label class="form-label-sm">Transaction Date <span class="text-rose-500">*</span></label>
-                  <input type="date" id="outDate" required class="form-input-sm">
+                  <input type="date" id="outDate" required onchange="validateHMInput(document.getElementById('outHM')?.value)" class="form-input-sm">
                 </div>
 
                 <div>
@@ -664,7 +664,8 @@
                     <label class="form-label-sm mb-0">Unit HM <span class="text-rose-500">*</span></label>
                     <span id="labelLastHM" class="text-[10px] text-slate-400 font-medium">Last: <b>-</b></span>
                   </div>
-                  <input type="number" step="0.1" id="outHM" required value="0" oninput="validateHMInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('outQty').focus(); document.getElementById('outQty').select();}" class="form-input-sm font-mono font-medium">
+                  <input type="number" step="0.1" id="outHM" required value="" placeholder="e.g. 14520" oninput="validateHMInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault(); document.getElementById('outQty').focus(); document.getElementById('outQty').select();}" class="form-input-sm font-mono font-medium">
+                  <span id="labelHMFormatted" class="text-[10px] text-slate-500 font-mono block mt-0.5 min-h-[14px]"></span>
                 </div>
 
                 <div>
@@ -2044,6 +2045,25 @@
       <button id="modalBtnOk" onclick="closeModalAlert()" class="w-full mt-6 py-2.5 bg-slate-950 hover:bg-slate-900 focus:ring-4 focus:ring-amber-500/40 focus:outline-none text-white font-bold rounded-xl text-xs transition-all">
         Acknowledge
       </button>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMATION DIALOG (SOFT BLOCK) -->
+  <div id="modalConfirmBox" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm hidden" onkeydown="handleConfirmKeydown(event)">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-100 transform transition-all text-center">
+      <div class="w-14 h-14 rounded-2xl mx-auto flex items-center justify-center text-2xl mb-4 bg-amber-50 text-amber-600">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+      </div>
+      <h3 id="modalConfirmTitle" class="text-base font-extrabold text-slate-900">Verification Required</h3>
+      <p id="modalConfirmMsg" class="text-xs text-slate-500 mt-2 whitespace-pre-line leading-relaxed">Are you sure you want to proceed?</p>
+      <div class="grid grid-cols-2 gap-2.5 mt-6">
+        <button id="modalBtnConfirmCancel" type="button" onclick="closeModalConfirm(false)" class="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs transition-all">
+          Cancel &amp; Edit
+        </button>
+        <button id="modalBtnConfirmOk" type="button" onclick="closeModalConfirm(true)" class="py-2.5 bg-amber-500 hover:bg-amber-600 focus:ring-4 focus:ring-amber-500/40 focus:outline-none text-slate-950 font-bold rounded-xl text-xs transition-all">
+          Yes, Proceed
+        </button>
+      </div>
     </div>
   </div>
 

@@ -11,6 +11,7 @@
 // 1. GLOBAL CONFIGURATION & STATE
 // ==========================================
 const GAS_API_URL = "https://log-system.adie-p-bjm.workers.dev/";
+
 let currentUser = null;
 let currentFullName = "";
 let currentRole = "ADMIN";
@@ -59,6 +60,9 @@ let currentFilteredRetParts = [];
 let activeRetPartIndex = -1;
 
 let selectedUnitLastHM = 0;
+let selectedUnitLastHMDate = '';
+let pendingHMConfirmMsg = '';
+let confirmModalCallback = null;
 let isHMValid = true;
 let activeExportType = 'OUT';
 
@@ -404,6 +408,9 @@ function handleLogout() {
   pendingInboundGrouped = {};
   pendingInboundListRaw = [];
   selectedUnitLastHM = 0;
+  selectedUnitLastHMDate = '';
+  pendingHMConfirmMsg = '';
+  confirmModalCallback = null;
   isHMValid = true;
   if (typeof execReportData !== 'undefined') execReportData = null;
 

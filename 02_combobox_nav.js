@@ -211,15 +211,24 @@ function selectUnitItem(unitId) {
   }
 
   selectedUnitLastHM = parseFloat(u.lastHM) || 0;
+  selectedUnitLastHMDate = (u.lastHMDate || '').trim();
   const lastLabel = document.getElementById('labelLastHM');
-  if (lastLabel) lastLabel.innerHTML = `Last HM: <b class="text-amber-800 font-mono">${selectedUnitLastHM.toLocaleString('en-US')}</b>`;
+  if (lastLabel) {
+    const dateBadge = selectedUnitLastHMDate ? ` <span class="text-slate-400 font-normal">(${escapeHtml(selectedUnitLastHMDate)})</span>` : '';
+    lastLabel.innerHTML = `Last HM: <b class="text-amber-800 font-mono">${selectedUnitLastHM.toLocaleString('en-US')}</b>${dateBadge}`;
+  }
 
   document.getElementById('btnClearUnit').classList.remove('hidden');
   document.getElementById('unitDropdownList').classList.add('hidden');
-  validateHMInput(document.getElementById('outHM').value);
 
   const nextInput = document.getElementById('outHM');
-  if (nextInput) { nextInput.focus(); nextInput.select(); }
+  if (nextInput) {
+    nextInput.value = '';
+    validateHMInput('');
+    nextInput.focus();
+  } else {
+    validateHMInput('');
+  }
 }
 
 function clearUnitSelection() {
@@ -234,8 +243,12 @@ function clearUnitSelection() {
 
   document.getElementById('btnClearUnit').classList.add('hidden');
   selectedUnitLastHM = 0;
+  selectedUnitLastHMDate = '';
+  pendingHMConfirmMsg = '';
   const lastLabel = document.getElementById('labelLastHM');
   if (lastLabel) lastLabel.innerHTML = 'Last HM: <b>-</b>';
+  const hmFmtEl = document.getElementById('labelHMFormatted');
+  if (hmFmtEl) hmFmtEl.innerHTML = '';
   validateHMInput(document.getElementById('outHM').value);
   renderUnitDropdownItems(liveUnits);
 }
@@ -718,42 +731,133 @@ function toggleResetHMPanel() {
 }
 
 function validateHMInput(val) {
-  const inputHM = parseFloat(val) || 0;
+  const rawStr = String(val ?? '').trim();
+  const parsedHM = parseFloat(rawStr);
+  const hasNumericHM = rawStr !== '' && !isNaN(parsedHM);
+  const inputHM = hasNumericHM ? parsedHM : 0;
   const isResetChecked = document.getElementById('checkResetHM')?.checked || false;
   const warnBox = document.getElementById('warnHM');
   const warnTxt = document.getElementById('warnHMTxt');
   const warnHighBox = document.getElementById('warnHMHigh');
+  const warnHighTxt = document.getElementById('warnHMHighTxt');
   const hmInputEl = document.getElementById('outHM');
+  const hmFmtEl = document.getElementById('labelHMFormatted');
 
-  if (selectedUnitLastHM > 0 && !isResetChecked && inputHM > 0 && inputHM < selectedUnitLastHM) {
+  pendingHMConfirmMsg = '';
+
+  // Live formatted thousands + delta preview
+  if (hmFmtEl) {
+    if (!hasNumericHM) {
+      hmFmtEl.innerHTML = '';
+    } else if (selectedUnitLastHM > 0 && !isResetChecked) {
+      const deltaPreview = Number((inputHM - selectedUnitLastHM).toFixed(1));
+      const sign = deltaPreview > 0 ? '+' : '';
+      const deltaColor = deltaPreview < 0 ? 'text-rose-600' : (deltaPreview > 24 ? 'text-amber-700' : 'text-emerald-700');
+      hmFmtEl.innerHTML = `Formatted: <b class="text-slate-700">${inputHM.toLocaleString('en-US')}</b> <span class="${deltaColor} font-semibold">(${sign}${deltaPreview.toLocaleString('en-US')} hrs)</span>`;
+    } else {
+      hmFmtEl.innerHTML = `Formatted: <b class="text-slate-700">${inputHM.toLocaleString('en-US')}</b>`;
+    }
+  }
+
+  // Empty input: keep neutral state until submit
+  if (!hasNumericHM) {
+    isHMValid = true;
+    if (warnBox && !isResetChecked) warnBox.classList.add('hidden');
+    if (hmInputEl) hmInputEl.classList.remove('border-rose-400', 'bg-rose-50', 'text-rose-700');
+    if (warnHighBox) warnHighBox.classList.add('hidden');
+    validateAntiMinus(document.getElementById('outQty')?.value);
+    return;
+  }
+
+  // Layer 1A: Hard Block — HM <= 0 when Reset HM is NOT checked
+  if (!isResetChecked && inputHM <= 0) {
     isHMValid = false;
-    if (warnBox) warnBox.classList.remove('hidden');
+    if (warnBox) {
+      warnBox.classList.remove('hidden');
+      warnBox.className = "text-[10px] text-rose-600 font-bold bg-rose-50 p-1.5 rounded-lg border border-rose-200";
+    }
+    if (warnTxt) warnTxt.innerText = "Unit HM must be greater than 0 (use Reset HM if meter was replaced/initialized).";
+    if (hmInputEl) hmInputEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-700');
+    if (warnHighBox) warnHighBox.classList.add('hidden');
+    syncSubmitOutButtonState();
+    return;
+  }
+
+  // Layer 1B: Hard Block — HM < Last HM when Reset HM is NOT checked
+  if (selectedUnitLastHM > 0 && !isResetChecked && inputHM < selectedUnitLastHM) {
+    isHMValid = false;
+    if (warnBox) {
+      warnBox.classList.remove('hidden');
+      warnBox.className = "text-[10px] text-rose-600 font-bold bg-rose-50 p-1.5 rounded-lg border border-rose-200";
+    }
     if (warnTxt) warnTxt.innerText = `Input HM (${inputHM.toLocaleString('en-US')}) is lower than last recorded meter (${selectedUnitLastHM.toLocaleString('en-US')})!`;
     if (hmInputEl) hmInputEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-700');
     if (warnHighBox) warnHighBox.classList.add('hidden');
     syncSubmitOutButtonState();
-  } else {
+    return;
+  }
+
+  // Layer 1C: Hard Block — Physical Max Delta > (dayDiff * 24) + 12
+  if (selectedUnitLastHM > 0 && !isResetChecked) {
+    const deltaHM = Number((inputHM - selectedUnitLastHM).toFixed(1));
+    const txDate = document.getElementById('outDate')?.value?.trim() || '';
+    let dayDiff = 0;
+    if (selectedUnitLastHMDate && txDate) {
+      const d1 = new Date(selectedUnitLastHMDate + 'T00:00:00');
+      const d2 = new Date(txDate + 'T00:00:00');
+      if (!isNaN(d1) && !isNaN(d2)) {
+        dayDiff = Math.max(0, Math.round((d2 - d1) / 86400000));
+      }
+    }
+    const maxAllowedDelta = (dayDiff * 24) + 12;
+
+    if (deltaHM > maxAllowedDelta) {
+      isHMValid = false;
+      if (warnBox) {
+        warnBox.classList.remove('hidden');
+        warnBox.className = "text-[10px] text-rose-600 font-bold bg-rose-50 p-1.5 rounded-lg border border-rose-200";
+      }
+      if (warnTxt) {
+        warnTxt.innerText = `Physical limit exceeded! Delta +${deltaHM.toLocaleString('en-US')} hrs > max ${maxAllowedDelta.toLocaleString('en-US')} hrs (${dayDiff} day(s) × 24h + 12h). Check for extra-digit typo!`;
+      }
+      if (hmInputEl) hmInputEl.classList.add('border-rose-400', 'bg-rose-50', 'text-rose-700');
+      if (warnHighBox) warnHighBox.classList.add('hidden');
+      syncSubmitOutButtonState();
+      return;
+    }
+
+    // Passed all hard blocks
     isHMValid = true;
     if (warnBox) warnBox.classList.add('hidden');
     if (hmInputEl) hmInputEl.classList.remove('border-rose-400', 'bg-rose-50', 'text-rose-700');
 
-    if (selectedUnitLastHM > 0 && !isResetChecked && inputHM > 0) {
-      const deltaHM = Number((inputHM - selectedUnitLastHM).toFixed(1));
-      if (deltaHM > 30) {
-        if (warnHighBox) {
-          warnHighBox.classList.remove('hidden');
-          const warnHighTxt = document.getElementById('warnHMHighTxt');
-          if (warnHighTxt) warnHighTxt.innerText = `Notice: Elevated HM Delta (+${deltaHM.toLocaleString('en-US')} hrs from last log). Verify digit entry!`;
-        }
-      } else {
-        if (warnHighBox) warnHighBox.classList.add('hidden');
+    // Layer 2: Soft Block (Pop-up Confirm Modal triggers)
+    if (deltaHM > 24) {
+      pendingHMConfirmMsg = `HM jumped +${deltaHM.toLocaleString('en-US')} hrs from last log (${selectedUnitLastHM.toLocaleString('en-US')} → ${inputHM.toLocaleString('en-US')}).\n\nPlease verify this HM reading is not a typo before saving.`;
+      if (warnHighBox) {
+        warnHighBox.classList.remove('hidden');
+        if (warnHighTxt) warnHighTxt.innerText = `Notice: Elevated HM Delta (+${deltaHM.toLocaleString('en-US')} hrs). Confirmation will be required on submit.`;
+      }
+    } else if (deltaHM === 0 && selectedUnitLastHMDate && txDate && txDate !== selectedUnitLastHMDate) {
+      pendingHMConfirmMsg = `HM is unchanged (${selectedUnitLastHM.toLocaleString('en-US')}) on a different date (${selectedUnitLastHMDate} → ${txDate}).\n\nIs the unit currently standby or breakdown?`;
+      if (warnHighBox) {
+        warnHighBox.classList.remove('hidden');
+        if (warnHighTxt) warnHighTxt.innerText = `Notice: Zero HM progression since ${selectedUnitLastHMDate}. Confirmation will be required on submit.`;
       }
     } else {
       if (warnHighBox) warnHighBox.classList.add('hidden');
     }
 
     validateAntiMinus(document.getElementById('outQty')?.value);
+    return;
   }
+
+  // Reset HM active or no Last HM recorded
+  isHMValid = true;
+  if (warnBox && !isResetChecked) warnBox.classList.add('hidden');
+  if (hmInputEl) hmInputEl.classList.remove('border-rose-400', 'bg-rose-50', 'text-rose-700');
+  if (warnHighBox) warnHighBox.classList.add('hidden');
+  validateAntiMinus(document.getElementById('outQty')?.value);
 }
 
 function toggleResetHM(isChecked) {

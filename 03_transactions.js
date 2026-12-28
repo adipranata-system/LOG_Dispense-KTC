@@ -94,24 +94,31 @@ function clearServiceCart() {
   renderServiceCart();
 }
 
-async function submitPartOutData() {
+async function submitPartOutData(skipHMConfirm = false) {
   const tanggal = document.getElementById('outDate').value.trim();
   const unitId = document.getElementById('outUnit').value.trim();
   const hm = document.getElementById('outHM').value.trim();
   const issuedFor = document.getElementById('outIssuedFor').value.trim();
   const rawKet = document.getElementById('outKet').value.trim();
   const chargeSiteVal = document.getElementById('outChargeSite') ? document.getElementById('outChargeSite').value.trim() : currentSite;
+  const isResetChecked = document.getElementById('checkResetHM')?.checked || false;
 
   if (!tanggal) { showModalAlert("Required Field", "Please specify Transaction Date."); return; }
   if (typeof validateFrontendCutoffDate === 'function' && !validateFrontendCutoffDate(tanggal)) return;
   if (!unitId) { showModalAlert("Required Field", "Please select Fleet Equipment ID."); return; }
   if (hm === '' || isNaN(parseFloat(hm))) { showModalAlert("Required Field", "Please provide a valid numeric HM."); return; }
-  if (!isHMValid) { showModalAlert("HM Meter Discrepancy", "Input HM is lower than the last recorded meter value."); return; }
+  if (!isResetChecked && parseFloat(hm) <= 0) { showModalAlert("Invalid HM", "Unit HM must be greater than 0 unless Reset HM is checked."); return; }
+  if (!isHMValid) { showModalAlert("HM Validation Blocked", document.getElementById('warnHMTxt')?.innerText || "Input HM failed validation."); return; }
   if (!rawKet) { showModalAlert("Required Field", "Technician Name is mandatory!"); return; }
 
+  if (!skipHMConfirm && pendingHMConfirmMsg) {
+    showModalConfirm("Verify HM Reading", pendingHMConfirmMsg, () => submitPartOutData(true));
+    return;
+  }
+
   const unit = liveUnits.find(u => u.unitId === unitId) || { desc: '-', model: '-' };
-  const isResetChecked = document.getElementById('checkResetHM')?.checked || false;
-  let finalKet = isResetChecked ? `${rawKet} [RESET HM]` : rawKet;
+  const numericHM = parseFloat(hm) || 0;
+  let finalKet = isResetChecked ? `${rawKet} [RESET HM: ${selectedUnitLastHM} -> ${numericHM}]` : rawKet;
 
   const btn = document.getElementById('btnSubmitOut');
   btn.disabled = true;
@@ -196,7 +203,10 @@ async function submitPartOutData() {
     }
     document.getElementById('outQty').value = '';
     document.getElementById('outKet').value = '';
-    document.getElementById('outHM').value = '0';
+    document.getElementById('outHM').value = '';
+    const hmFmtEl = document.getElementById('labelHMFormatted');
+    if (hmFmtEl) hmFmtEl.innerHTML = '';
+    pendingHMConfirmMsg = '';
     if (document.getElementById('checkResetHM')) document.getElementById('checkResetHM').checked = false;
     document.getElementById('resetHMPanel')?.classList.add('hidden');
     clearServiceCart();
